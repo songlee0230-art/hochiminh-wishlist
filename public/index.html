@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>12월 호치민 위시리스트</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f6f1e9">
+<style>
+  :root {
+    --bg: #f6f1e9;
+    --card: #fffdf9;
+    --ink: #2a2622;
+    --muted: #7a7067;
+    --line: #e7ddd0;
+    --accent: #1f6b52;
+    --accent-soft: #e3efe8;
+    --danger: #b3412f;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.45 system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 0 16px; }
+  header { padding: 28px 0 8px; }
+  h1 { font-size: 24px; line-height: 1.25; margin: 0 0 6px; letter-spacing: -0.02em; }
+  .sub { color: var(--muted); font-size: 14px; margin: 0; }
+  .chips {
+    display: flex; gap: 8px; overflow-x: auto; padding: 14px 0 6px;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip {
+    flex: none; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 14px; cursor: pointer;
+  }
+  .chip[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  section { margin-top: 18px; }
+  h2 {
+    font-size: 14px; font-weight: 700; color: var(--muted); margin: 0 0 8px;
+    display: flex; justify-content: space-between; letter-spacing: 0.01em;
+  }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 14px 14px 12px; margin-bottom: 10px; display: flex; gap: 10px; align-items: flex-start;
+  }
+  .card .main { flex: 1; min-width: 0; }
+  .name {
+    font-size: 17px; font-weight: 650; color: var(--ink); text-decoration: none;
+    word-break: keep-all; overflow-wrap: anywhere;
+  }
+  .name::after { content: " ↗"; color: var(--accent); font-weight: 500; font-size: 14px; }
+  .meta { color: var(--muted); font-size: 14px; margin-top: 2px; }
+  .facts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .facts span {
+    background: var(--accent-soft); color: #234b3d; border-radius: 8px;
+    padding: 3px 8px; font-size: 13px; white-space: nowrap;
+  }
+  .note { font-size: 14px; margin-top: 8px; color: var(--ink); white-space: pre-wrap; }
+  .del {
+    flex: none; border: 0; background: transparent; color: var(--muted);
+    font: inherit; font-size: 13px; padding: 4px 6px; margin: -4px -6px 0 0; cursor: pointer; border-radius: 8px;
+  }
+  .del:active { background: #f2e3df; color: var(--danger); }
+  .empty, .status { color: var(--muted); text-align: center; padding: 40px 0; font-size: 15px; }
+  .fab {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    background: var(--accent); color: #fff; border: 0; border-radius: 999px;
+    padding: 14px 26px; font: inherit; font-weight: 650; font-size: 16px;
+    box-shadow: 0 6px 20px rgba(31, 107, 82, 0.35); cursor: pointer;
+  }
+  .sheet-bg {
+    position: fixed; inset: 0; background: rgba(30, 25, 20, 0.45);
+    display: none; align-items: flex-end; justify-content: center; z-index: 10;
+  }
+  .sheet-bg.open { display: flex; }
+  .sheet {
+    background: var(--card); width: 100%; max-width: 640px; max-height: 92vh; overflow-y: auto;
+    border-radius: 20px 20px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
+  }
+  .sheet h3 { margin: 0 0 12px; font-size: 18px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  input, select, textarea {
+    width: 100%; font: inherit; font-size: 16px; color: var(--ink);
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #fff;
+  }
+  textarea { min-height: 64px; resize: vertical; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .actions { display: flex; gap: 8px; margin-top: 18px; }
+  .actions button {
+    flex: 1; border-radius: 12px; padding: 13px; font: inherit; font-weight: 650; cursor: pointer;
+  }
+  .btn-cancel { background: transparent; border: 1px solid var(--line); color: var(--ink); }
+  .btn-save { background: var(--accent); border: 0; color: #fff; }
+  .btn-save:disabled { opacity: 0.6; }
+  .toast {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    bottom: calc(86px + env(safe-area-inset-bottom));
+    background: var(--ink); color: #fff; border-radius: 12px; padding: 10px 14px;
+    font-size: 14px; display: none; align-items: center; gap: 12px; z-index: 20;
+    max-width: calc(100% - 32px);
+  }
+  .toast.show { display: flex; }
+  .toast button {
+    background: transparent; border: 0; color: #9fe0c4; font: inherit; font-weight: 700; cursor: pointer; padding: 0;
+  }
+  footer { color: var(--muted); font-size: 12px; text-align: center; margin: 28px 0 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>12월 호치민 위시리스트</h1>
+    <p class="sub">가게 이름을 누르면 구글맵이 열려요. 링크가 있는 사람은 누구나 추가·삭제할 수 있어요.</p>
+  </header>
+  <nav class="chips" id="chips" aria-label="분류"></nav>
+  <main id="list"><p class="status">불러오는 중…</p></main>
+  <footer id="count"></footer>
+</div>
+
+<button class="fab" id="openAdd" type="button">+ 가게 추가</button>
+
+<div class="sheet-bg" id="sheetBg">
+  <form class="sheet" id="addForm" autocomplete="off">
+    <h3>가게 추가</h3>
+    <label for="f-name">이름 *</label>
+    <input id="f-name" name="name" required maxlength="120" placeholder="예: Bánh Mì Huỳnh Hoa">
+
+    <label for="f-category">분류</label>
+    <select id="f-category" name="category"></select>
+    <input id="f-category-new" name="categoryNew" maxlength="40" placeholder="새 분류 이름" style="display:none;margin-top:8px">
+
+    <label for="f-kind">종류</label>
+    <input id="f-kind" name="kind" maxlength="80" placeholder="예: 반미, 카페, 마사지">
+
+    <label for="f-area">위치</label>
+    <input id="f-area" name="area" maxlength="80" placeholder="예: 1군, 벤탄시장 근처">
+
+    <label for="f-url">구글맵 링크</label>
+    <input id="f-url" name="url" maxlength="600" inputmode="url" placeholder="https://maps.app.goo.gl/...">
+    <p class="hint">비워 두면 이름으로 구글맵 검색 링크를 만들어요.</p>
+
+    <div class="row3">
+      <div><label for="f-rating">평점</label><input id="f-rating" name="rating" maxlength="40" placeholder="4.5"></div>
+      <div><label for="f-price">가격대(₫)</label><input id="f-price" name="price" maxlength="40" placeholder="10~20만"></div>
+      <div><label for="f-hours">영업</label><input id="f-hours" name="hours" maxlength="40" placeholder="~22:00"></div>
+    </div>
+
+    <label for="f-note">메모</label>
+    <textarea id="f-note" name="note" maxlength="300" placeholder="추천 메뉴, 예약 필요 등"></textarea>
+
+    <div class="actions">
+      <button type="button" class="btn-cancel" id="cancelAdd">취소</button>
+      <button type="submit" class="btn-save" id="saveBtn">추가</button>
+    </div>
+  </form>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button type="button" id="toastAction" style="display:none">되돌리기</button></div>
+
+<script src="supabase.js"></script>
+<script>
+(function () {
+  var SUPABASE_URL = "https://pbutzsrjbztclmczvnps.supabase.co";
+  var SUPABASE_KEY = "sb_publishable_rMElU97wLLCrWlwIdwS5vg_yGWIsvFZ";
+  var ORDER = ["베트남 음식", "고기구이 · 술집", "일식 · 양식 · 건강식"];
+  var LAST = "참고 링크";
+  var FIELDS = ["category", "name", "kind", "area", "rating", "price", "hours", "note", "url"];
+
+  var db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
+
+  var rows = [];
+  var filter = "전체";
+  var listEl = document.getElementById("list");
+  var chipsEl = document.getElementById("chips");
+  var countEl = document.getElementById("count");
+
+  function categories() {
+    var seen = {};
+    rows.forEach(function (r) { seen[r.category] = true; });
+    var rest = Object.keys(seen).filter(function (c) { return ORDER.indexOf(c) < 0 && c !== LAST; }).sort();
+    var out = ORDER.filter(function (c) { return seen[c]; }).concat(rest);
+    if (seen[LAST]) out.push(LAST);
+    return out;
+  }
+
+  function mapsUrl(name) {
+    return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(name + " Ho Chi Minh");
+  }
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function renderChips(cats) {
+    chipsEl.innerHTML = "";
+    ["전체"].concat(cats).forEach(function (c) {
+      var b = el("button", "chip", c);
+      b.type = "button";
+      b.setAttribute("aria-pressed", String(c === filter));
+      b.addEventListener("click", function () { filter = c; render(); });
+      chipsEl.appendChild(b);
+    });
+  }
+
+  function card(r) {
+    var a = el("article", "card");
+    var main = el("div", "main");
+    var link = el("a", "name", r.name);
+    link.href = r.url || mapsUrl(r.name);
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    main.appendChild(link);
+    var meta = [r.kind, r.area].filter(Boolean).join(" · ");
+    if (meta) main.appendChild(el("div", "meta", meta));
+    var facts = el("div", "facts");
+    if (r.rating) facts.appendChild(el("span", null, "★ " + r.rating));
+    if (r.price) facts.appendChild(el("span", null, "₫ " + r.price));
+    if (r.hours) facts.appendChild(el("span", null, "영업 " + r.hours));
+    if (facts.childNodes.length) main.appendChild(facts);
+    if (r.note) main.appendChild(el("div", "note", r.note));
+    a.appendChild(main);
+    var del = el("button", "del", "삭제");
+    del.type = "button";
+    del.setAttribute("aria-label", r.name + " 삭제");
+    del.addEventListener("click", function () { remove(r); });
+    a.appendChild(del);
+    return a;
+  }
+
+  function render() {
+    var cats = categories();
+    if (filter !== "전체" && cats.indexOf(filter) < 0) filter = "전체";
+    renderChips(cats);
+    listEl.innerHTML = "";
+    if (!rows.length) {
+      listEl.appendChild(el("p", "empty", "아직 목록이 비어 있어요. 아래 버튼으로 추가해 보세요."));
+    }
+    cats.forEach(function (c) {
+      if (filter !== "전체" && filter !== c) return;
+      var items = rows.filter(function (r) { return r.category === c; });
+      var sec = el("section");
+      var h = el("h2");
+      h.appendChild(el("span", null, c));
+      h.appendChild(el("span", null, items.length + "곳"));
+      sec.appendChild(h);
+      items.forEach(function (r) { sec.appendChild(card(r)); });
+      listEl.appendChild(sec);
+    });
+    var places = rows.filter(function (r) { return r.category !== LAST; }).length;
+    countEl.textContent = rows.length ? "가게 " + places + "곳" : "";
+    fillCategorySelect(cats);
+  }
+
+  function fillCategorySelect(cats) {
+    var sel = document.getElementById("f-category");
+    var keep = sel.value;
+    sel.innerHTML = "";
+    var opts = ORDER.slice();
+    cats.forEach(function (c) { if (opts.indexOf(c) < 0 && c !== LAST) opts.push(c); });
+    opts.push(LAST);
+    opts.forEach(function (c) { var o = el("option", null, c); o.value = c; sel.appendChild(o); });
+    var n = el("option", null, "+ 새 분류 직접 입력"); n.value = "__new__"; sel.appendChild(n);
+    if (keep && opts.concat("__new__").indexOf(keep) >= 0) sel.value = keep;
+    else if (filter !== "전체" && opts.indexOf(filter) >= 0) sel.value = filter;
+  }
+
+  function load() {
+    return db.from("places").select("*").order("id", { ascending: true }).then(function (res) {
+      if (res.error) throw res.error;
+      rows = res.data || [];
+      render();
+    }).catch(function (e) {
+      listEl.innerHTML = "";
+      listEl.appendChild(el("p", "status", "목록을 불러오지 못했어요. 잠시 후 새로고침해 주세요."));
+      console.error(e);
+    });
+  }
+
+  var toastTimer;
+  function toast(msg, actionFn) {
+    var t = document.getElementById("toast");
+    var btn = document.getElementById("toastAction");
+    document.getElementById("toastMsg").textContent = msg;
+    btn.style.display = actionFn ? "inline" : "none";
+    btn.onclick = actionFn ? function () { t.classList.remove("show"); actionFn(); } : null;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove("show"); }, actionFn ? 7000 : 3000);
+  }
+
+  function pick(r) {
+    var out = {};
+    FIELDS.forEach(function (k) { if (r[k] != null && r[k] !== "") out[k] = r[k]; });
+    return out;
+  }
+
+  function remove(r) {
+    if (!window.confirm("‘" + r.name + "’을(를) 목록에서 지울까요?")) return;
+    db.from("places").delete().eq("id", r.id).then(function (res) {
+      if (res.error) throw res.error;
+      return load();
+    }).then(function () {
+      toast("지웠어요", function () {
+        db.from("places").insert(pick(r)).then(function (res) {
+          if (res.error) throw res.error;
+          return load();
+        }).then(function () { toast("되돌렸어요"); })
+          .catch(function () { toast("되돌리지 못했어요"); });
+      });
+    }).catch(function (e) {
+      console.error(e);
+      toast("삭제하지 못했어요. 다시 시도해 주세요.");
+    });
+  }
+
+  function cleanUrl(u) {
+    u = (u || "").trim();
+    if (!u) return null;
+    if (/^http:\/\//i.test(u)) u = "https://" + u.slice(7);
+    if (!/^https:\/\//i.test(u)) u = "https://" + u;
+    return u;
+  }
+
+  var bg = document.getElementById("sheetBg");
+  var form = document.getElementById("addForm");
+  var catSel = document.getElementById("f-category");
+  var catNew = document.getElementById("f-category-new");
+
+  function openSheet() {
+    bg.classList.add("open");
+    setTimeout(function () { document.getElementById("f-name").focus(); }, 50);
+  }
+  function closeSheet() { bg.classList.remove("open"); }
+
+  document.getElementById("openAdd").addEventListener("click", openSheet);
+  document.getElementById("cancelAdd").addEventListener("click", closeSheet);
+  bg.addEventListener("click", function (e) { if (e.target === bg) closeSheet(); });
+  catSel.addEventListener("change", function () {
+    var isNew = catSel.value === "__new__";
+    catNew.style.display = isNew ? "block" : "none";
+    if (isNew) catNew.focus();
+  });
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var f = new FormData(form);
+    var val = function (k) { var v = (f.get(k) || "").toString().trim(); return v || null; };
+    var category = catSel.value === "__new__" ? val("categoryNew") : catSel.value;
+    var row = {
+      category: category || "기타",
+      name: val("name"),
+      kind: val("kind"),
+      area: val("area"),
+      rating: val("rating"),
+      price: val("price"),
+      hours: val("hours"),
+      note: val("note"),
+      url: cleanUrl(val("url")) || (val("name") ? mapsUrl(val("name")) : null)
+    };
+    if (!row.name) return;
+    var btn = document.getElementById("saveBtn");
+    btn.disabled = true;
+    db.from("places").insert(pick(row)).then(function (res) {
+      if (res.error) throw res.error;
+      form.reset();
+      catNew.style.display = "none";
+      closeSheet();
+      return load();
+    }).then(function () {
+      toast("‘" + row.name + "’ 추가했어요");
+    }).catch(function (err) {
+      console.error(err);
+      toast("추가하지 못했어요: " + ((err && err.message) || "다시 시도해 주세요"));
+    }).then(function () { btn.disabled = false; });
+  });
+
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") load();
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>
