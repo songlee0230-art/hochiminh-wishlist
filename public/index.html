@@ -113,20 +113,37 @@
     background: transparent; border: 0; color: #9fe0c4; font: inherit; font-weight: 700; cursor: pointer; padding: 0;
   }
   footer { color: var(--muted); font-size: 12px; text-align: center; margin: 28px 0 8px; }
+  .gate {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 20px 16px; margin: 24px 0;
+  }
+  .gate[hidden] { display: none; }
+  .gate-title { font-size: 17px; font-weight: 650; margin: 0 0 4px; }
+  .gate-sub { font-size: 14px; color: var(--muted); margin: 0 0 14px; }
+  .gate-msg { font-size: 14px; color: var(--danger); min-height: 20px; margin: 8px 0 4px; }
+  .gate button { width: 100%; border-radius: 12px; padding: 13px; font: inherit; font-weight: 650; cursor: pointer; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <h1>12월 호치민 위시리스트</h1>
-    <p class="sub">가게 이름을 누르면 구글맵이 열려요. 초대 링크로 등록된 기기에서만 보고 추가·삭제할 수 있어요.</p>
+    <p class="sub">가게 이름을 누르면 구글맵이 열려요. 등록된 기기에서만 보고 추가·삭제할 수 있어요.</p>
   </header>
   <nav class="chips" id="chips" aria-label="분류"></nav>
   <main id="list"><p class="status">불러오는 중…</p></main>
   <footer id="count"></footer>
+
+  <form class="gate" id="gate" autocomplete="off" hidden>
+    <p class="gate-title">처음 여는 기기예요</p>
+    <p class="gate-sub">비밀번호를 한 번 입력하면 이 브라우저에서는 다음부터 바로 열려요.</p>
+    <input id="gate-pw" type="password" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="64" placeholder="비밀번호" aria-label="비밀번호">
+    <p class="gate-msg" id="gate-msg" role="alert"></p>
+    <button type="submit" class="btn-save" id="gate-btn">열기</button>
+  </form>
 </div>
 
-<button class="fab" id="openAdd" type="button">+ 가게 추가</button>
+<button class="fab" id="openAdd" type="button" style="display:none">+ 가게 추가</button>
 
 <div class="sheet-bg" id="sheetBg">
   <form class="sheet" id="addForm" autocomplete="off">
@@ -179,19 +196,13 @@
     auth: { persistSession: false, autoRefreshToken: false }
   });
 
-  // 기기별 전용 링크(#k=...)로 받은 키. 한 번 열면 이 기기에 저장해 둔다.
-  var STORE = "wishlistKey";
-  function readKey() {
-    var m = /(?:^#|&)k=([A-Za-z0-9_-]{10,64})/.exec(location.hash || "");
-    if (m) {
-      try { localStorage.setItem(STORE, m[1]); } catch (e) {}
-      return m[1];
-    }
-    try { return localStorage.getItem(STORE); } catch (e) { return null; }
-  }
-  var KEY = readKey();
+  // 예전 링크의 #k=... 는 더 이상 쓰지 않는다. 주소창을 깔끔하게 정리.
+  try {
+    if (location.hash && history.replaceState) history.replaceState(null, "", location.pathname + location.search);
+    localStorage.removeItem("wishlistKey");
+  } catch (e) {}
 
-  // 이 브라우저의 기기 ID. 처음 열 때 만들어 저장하고, DB가 링크당 브라우저 수를 제한한다.
+  // 이 브라우저의 기기 ID. 처음 열 때 만들어 저장하고, 비밀번호로 한 번 등록한다.
   var DEVICE_STORE = "wishlistDevice";
   function newId() {
     var a = new Uint8Array(16);
@@ -211,40 +222,71 @@
   }
   var DEVICE = readDevice();
 
-  function forgetKey() {
-    KEY = null;
-    try { localStorage.removeItem(STORE); } catch (e) {}
+  function isNotRegistered(err) {
+    return !!err && (err.code === "28000" || /not_registered/.test(err.message || ""));
   }
 
-  function isKeyError(err) {
-    return !!err && (err.code === "28000" || /invalid_key/.test(err.message || ""));
-  }
-  function isLimitError(err) {
-    return !!err && (err.code === "28P01" || /device_limit/.test(err.message || ""));
-  }
+  var gate = document.getElementById("gate");
+  var gatePw = document.getElementById("gate-pw");
+  var gateMsg = document.getElementById("gate-msg");
+  var gateBtn = document.getElementById("gate-btn");
 
-  function showMessage(msg) {
+  function clearList() {
     rows = [];
     chipsEl.innerHTML = "";
     countEl.textContent = "";
     listEl.innerHTML = "";
-    listEl.appendChild(el("p", "status", msg));
     document.getElementById("openAdd").style.display = "none";
   }
-  function showLocked() {
-    showMessage("이 목록은 초대받은 기기에서만 볼 수 있어요. 받은 링크로 다시 열어 주세요.");
+  function showMessage(msg) {
+    clearList();
+    gate.hidden = true;
+    listEl.appendChild(el("p", "status", msg));
   }
-  function showLimit() {
-    showMessage("이 링크로 열 수 있는 기기 수가 다 찼어요. 목록을 만든 사람에게 기기 초기화를 부탁해 주세요.");
+  function showGate(msg) {
+    clearList();
+    gateMsg.textContent = msg || "";
+    gate.hidden = false;
+    setTimeout(function () { gatePw.focus(); }, 50);
   }
   function showNoStorage() {
     showMessage("이 브라우저는 기기 정보를 저장할 수 없어서 열 수 없어요. 사생활 보호(시크릿) 모드를 끄거나 다른 브라우저로 열어 주세요.");
   }
   function handleAccessError(e) {
-    if (isKeyError(e)) { forgetKey(); showLocked(); return true; }
-    if (isLimitError(e)) { showLimit(); return true; }
+    if (isNotRegistered(e)) { showGate(); return true; }
     return false;
   }
+
+  var GATE_MSG = {
+    bad_password: "비밀번호가 맞지 않아요.",
+    device_limit: "등록할 수 있는 기기 수(5개)가 다 찼어요. 목록을 만든 사람에게 정리를 부탁해 주세요.",
+    too_many: "시도가 너무 많아요. 10분 뒤에 다시 해 주세요.",
+    invalid_device: "이 브라우저에서는 등록할 수 없어요. 다른 브라우저로 열어 주세요."
+  };
+
+  gate.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var pw = gatePw.value.trim();
+    if (!pw) { gateMsg.textContent = "비밀번호를 입력해 주세요."; return; }
+    gateBtn.disabled = true;
+    gateMsg.textContent = "";
+    db.rpc("wishlist_register", {
+      p_password: pw,
+      p_device: DEVICE,
+      p_ua: (navigator.userAgent || "").slice(0, 300)
+    }).then(function (res) {
+      if (res.error) throw res.error;
+      if (res.data === "ok") {
+        gatePw.value = "";
+        gate.hidden = true;
+        return load();
+      }
+      gateMsg.textContent = GATE_MSG[res.data] || "등록하지 못했어요. 다시 시도해 주세요.";
+    }).catch(function (err) {
+      console.error(err);
+      gateMsg.textContent = "연결이 원활하지 않아요. 잠시 후 다시 시도해 주세요.";
+    }).then(function () { gateBtn.disabled = false; });
+  });
 
   var rows = [];
   var filter = "전체";
@@ -345,11 +387,9 @@
     else if (filter !== "전체" && opts.indexOf(filter) >= 0) sel.value = filter;
   }
 
-  // 모든 데이터 작업은 키를 확인하는 DB 함수로만 한다
+  // 모든 데이터 작업은 등록된 기기인지 확인하는 DB 함수로만 한다
   function call(fn, args) {
-    if (!KEY) return Promise.reject({ code: "28000", message: "invalid_key" });
     args = args || {};
-    args.p_key = KEY;
     args.p_device = DEVICE;
     return db.rpc(fn, args).then(function (res) {
       if (res.error) throw res.error;
@@ -358,10 +398,11 @@
   }
 
   function load() {
-    if (!KEY) { showLocked(); return Promise.resolve(); }
     if (!DEVICE) { showNoStorage(); return Promise.resolve(); }
-    return call("wishlist_list", { p_ua: (navigator.userAgent || "").slice(0, 300) }).then(function (data) {
+    if (!gate.hidden) return Promise.resolve();
+    return call("wishlist_list").then(function (data) {
       rows = data || [];
+      gate.hidden = true;
       document.getElementById("openAdd").style.display = "";
       render();
     }).catch(function (e) {
@@ -464,14 +505,9 @@
       toast("‘" + row.name + "’ 추가했어요");
     }).catch(function (err) {
       console.error(err);
-      if (isKeyError(err) || isLimitError(err)) { closeSheet(); handleAccessError(err); return; }
+      if (isNotRegistered(err)) { closeSheet(); handleAccessError(err); return; }
       toast("추가하지 못했어요: " + ((err && err.message) || "다시 시도해 주세요"));
     }).then(function () { btn.disabled = false; });
-  });
-
-  window.addEventListener("hashchange", function () {
-    var k = readKey();
-    if (k) { KEY = k; load(); }
   });
 
   document.addEventListener("visibilitychange", function () {
