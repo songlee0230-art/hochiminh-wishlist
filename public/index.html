@@ -6,6 +6,7 @@
 <title>12월 호치민 위시리스트</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#f6f1e9">
+<link rel="stylesheet" href="leaflet.css">
 <style>
   :root {
     --bg: #f6f1e9;
@@ -118,6 +119,42 @@
     padding: 20px 16px; margin: 24px 0;
   }
   .gate[hidden] { display: none; }
+
+  /* 목록 / 지도 전환 */
+  .views {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px;
+    background: #ebe3d6; border-radius: 12px; margin-top: 14px;
+  }
+  .views[hidden] { display: none; }
+  .views button {
+    border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 15px;
+    font-weight: 600; padding: 9px; border-radius: 9px; cursor: pointer;
+  }
+  .views button[aria-selected="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .chip .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+
+  .mapwrap { position: relative; margin-top: 14px; }
+  .mapwrap[hidden] { display: none; }
+  #map {
+    height: calc(100vh - 330px); height: calc(100dvh - 330px); min-height: 360px;
+    border-radius: var(--radius); border: 1px solid var(--line); background: #e8e4dc;
+  }
+  .locate {
+    position: absolute; right: 10px; top: 10px; z-index: 500;
+    border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 14px;
+    font-weight: 600; padding: 9px 12px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.12); cursor: pointer;
+  }
+  .map-note { color: var(--muted); font-size: 13px; margin: 8px 2px 0; }
+  .leaflet-popup-content { margin: 12px 14px; font: 14px/1.45 system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+  .leaflet-container a.pop-name { font-weight: 650; font-size: 15px; color: var(--ink); text-decoration: none; display: block; margin-bottom: 2px; }
+  .pop-name::after { content: " ↗"; color: var(--accent); font-weight: 500; }
+  .pop-meta { color: var(--muted); font-size: 13px; }
+  .pop-facts { margin-top: 4px; font-size: 13px; color: #234b3d; }
+  .card .side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none; }
+  .onmap {
+    border: 0; background: var(--accent-soft); color: #234b3d; font: inherit; font-size: 12px; font-weight: 600;
+    padding: 4px 8px; border-radius: 8px; cursor: pointer; margin-top: 4px;
+  }
   .gate-title { font-size: 17px; font-weight: 650; margin: 0 0 4px; }
   .gate-sub { font-size: 14px; color: var(--muted); margin: 0 0 14px; }
   .gate-msg { font-size: 14px; color: var(--danger); min-height: 20px; margin: 8px 0 4px; }
@@ -130,8 +167,17 @@
     <h1>12월 호치민 위시리스트</h1>
     <p class="sub">가게 이름을 누르면 구글맵이 열려요. 등록된 기기에서만 보고 추가·삭제할 수 있어요.</p>
   </header>
+  <div class="views" id="views" role="tablist" hidden>
+    <button type="button" role="tab" id="tab-list" aria-selected="true">목록</button>
+    <button type="button" role="tab" id="tab-map" aria-selected="false">지도</button>
+  </div>
   <nav class="chips" id="chips" aria-label="분류"></nav>
   <main id="list"><p class="status">불러오는 중…</p></main>
+  <div class="mapwrap" id="mapwrap" hidden>
+    <div id="map" aria-label="가게 지도"></div>
+    <button type="button" class="locate" id="locate">◎ 내 위치</button>
+    <p class="map-note" id="map-note"></p>
+  </div>
   <footer id="count"></footer>
 
   <form class="gate" id="gate" autocomplete="off" hidden>
@@ -184,6 +230,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button type="button" id="toastAction" style="display:none">되돌리기</button></div>
 
 <script src="supabase.js"></script>
+<script src="leaflet.js"></script>
 <script>
 (function () {
   var SUPABASE_URL = "https://pbutzsrjbztclmczvnps.supabase.co";
@@ -236,6 +283,10 @@
     chipsEl.innerHTML = "";
     countEl.textContent = "";
     listEl.innerHTML = "";
+    listEl.hidden = false;
+    countEl.hidden = false;
+    document.getElementById("views").hidden = true;
+    document.getElementById("mapwrap").hidden = true;
     document.getElementById("openAdd").style.display = "none";
   }
   function showMessage(msg) {
@@ -314,16 +365,146 @@
     return e;
   }
 
+  var COLORS = {
+    "베트남 음식": "#1f6b52",
+    "고기구이 · 술집": "#c0522f",
+    "일식 · 양식 · 건강식": "#2f6fb3",
+    "중식 · 훠궈": "#b8862a",
+    "카페 · 디저트": "#8a5cc2",
+    "야시장": "#d14d8a"
+  };
+  function colorOf(cat) { return COLORS[cat] || "#6b6259"; }
+
   function renderChips(cats) {
     chipsEl.innerHTML = "";
     ["전체"].concat(cats).forEach(function (c) {
-      var b = el("button", "chip", c);
+      var b = el("button", "chip");
+      if (c !== "전체" && c !== LAST) {
+        var dot = el("span", "dot");
+        dot.style.background = colorOf(c);
+        b.appendChild(dot);
+      }
+      b.appendChild(document.createTextNode(c));
       b.type = "button";
       b.setAttribute("aria-pressed", String(c === filter));
-      b.addEventListener("click", function () { filter = c; render(); });
+      b.addEventListener("click", function () {
+        filter = c;
+        render();
+        if (view === "map") renderMarkers(true);
+      });
       chipsEl.appendChild(b);
     });
   }
+
+  // ---------- 지도 ----------
+  var VIEW_STORE = "wishlistView";
+  var view = "list";
+  try { if (localStorage.getItem(VIEW_STORE) === "map") view = "map"; } catch (e) {}
+  var map = null, markerLayer = null, markersById = {}, meMarker = null;
+  var viewsEl = document.getElementById("views");
+  var mapWrap = document.getElementById("mapwrap");
+  var tabList = document.getElementById("tab-list");
+  var tabMap = document.getElementById("tab-map");
+
+  function hasCoords(r) { return typeof r.lat === "number" && typeof r.lng === "number"; }
+
+  function initMap() {
+    if (map || !window.L) return;
+    map = L.map("map", { zoomControl: true, attributionControl: true }).setView([10.7769, 106.7009], 13);
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+      maxZoom: 19,
+      subdomains: "abcd",
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+    }).addTo(map);
+    markerLayer = L.layerGroup().addTo(map);
+  }
+
+  function popupFor(r) {
+    var box = el("div");
+    var a = el("a", "pop-name", r.name);
+    a.href = r.url || mapsUrl(r.name);
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    box.appendChild(a);
+    var meta = [r.kind, r.area].filter(Boolean).join(" · ");
+    if (meta) box.appendChild(el("div", "pop-meta", meta));
+    var facts = [r.rating ? "★ " + r.rating : "", r.price ? "₫ " + r.price : "", r.hours ? "영업 " + r.hours : ""].filter(Boolean).join("  ");
+    if (facts) box.appendChild(el("div", "pop-facts", facts));
+    return box;
+  }
+
+  function renderMarkers(fit) {
+    if (!map) return;
+    markerLayer.clearLayers();
+    markersById = {};
+    var shown = rows.filter(function (r) {
+      return r.category !== LAST && (filter === "전체" || filter === r.category);
+    });
+    var pts = [];
+    var noCoords = 0;
+    shown.forEach(function (r) {
+      if (!hasCoords(r)) { noCoords++; return; }
+      var m = L.circleMarker([r.lat, r.lng], {
+        radius: 9, color: "#fff", weight: 2, fillColor: colorOf(r.category), fillOpacity: 0.95
+      }).bindPopup(popupFor(r), { maxWidth: 260 });
+      m.addTo(markerLayer);
+      markersById[r.id] = m;
+      pts.push([r.lat, r.lng]);
+    });
+    document.getElementById("map-note").textContent =
+      noCoords ? "위치 정보가 없는 " + noCoords + "곳은 지도에 안 보여요. 목록에서 확인해 주세요." : "";
+    if (fit && pts.length) map.fitBounds(pts, { padding: [30, 30], maxZoom: 16 });
+  }
+
+  function showView(v, opts) {
+    view = v;
+    try { localStorage.setItem(VIEW_STORE, v); } catch (e) {}
+    var isMap = v === "map";
+    tabList.setAttribute("aria-selected", String(!isMap));
+    tabMap.setAttribute("aria-selected", String(isMap));
+    listEl.hidden = isMap;
+    countEl.hidden = isMap;
+    mapWrap.hidden = !isMap;
+    if (isMap) {
+      var first = !map;
+      initMap();
+      if (!map) return;
+      setTimeout(function () {
+        map.invalidateSize();
+        if (!(opts && opts.keepView)) renderMarkers(first || !(opts && opts.noFit));
+      }, 0);
+    }
+  }
+
+  function focusPlace(r) {
+    if (!hasCoords(r)) return;
+    showView("map", { keepView: true });
+    setTimeout(function () {
+      renderMarkers(false);
+      map.setView([r.lat, r.lng], 17);
+      var m = markersById[r.id];
+      if (m) m.openPopup();
+    }, 30);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  tabList.addEventListener("click", function () { showView("list"); });
+  tabMap.addEventListener("click", function () { showView("map"); });
+
+  document.getElementById("locate").addEventListener("click", function () {
+    if (!navigator.geolocation || !map) { toast("이 브라우저에서는 위치를 알 수 없어요"); return; }
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      var ll = [pos.coords.latitude, pos.coords.longitude];
+      if (!meMarker) {
+        meMarker = L.circleMarker(ll, { radius: 8, color: "#fff", weight: 3, fillColor: "#2b7bff", fillOpacity: 1 }).addTo(map);
+      } else {
+        meMarker.setLatLng(ll);
+      }
+      map.setView(ll, 16);
+    }, function () {
+      toast("위치를 가져오지 못했어요. 위치 권한을 확인해 주세요.");
+    }, { enableHighAccuracy: true, timeout: 10000 });
+  });
 
   function card(r) {
     var a = el("article", "card");
@@ -342,11 +523,20 @@
     if (facts.childNodes.length) main.appendChild(facts);
     if (r.note) main.appendChild(el("div", "note", r.note));
     a.appendChild(main);
+    var side = el("div", "side");
     var del = el("button", "del", "삭제");
     del.type = "button";
     del.setAttribute("aria-label", r.name + " 삭제");
     del.addEventListener("click", function () { remove(r); });
-    a.appendChild(del);
+    side.appendChild(del);
+    if (hasCoords(r)) {
+      var go = el("button", "onmap", "지도");
+      go.type = "button";
+      go.setAttribute("aria-label", r.name + " 지도에서 보기");
+      go.addEventListener("click", function () { focusPlace(r); });
+      side.appendChild(go);
+    }
+    a.appendChild(side);
     return a;
   }
 
@@ -372,6 +562,9 @@
     var places = rows.filter(function (r) { return r.category !== LAST; }).length;
     countEl.textContent = rows.length ? "가게 " + places + "곳" : "";
     fillCategorySelect(cats);
+    viewsEl.hidden = false;
+    if (view === "map") showView("map", { noFit: !!map });
+    else showView("list");
   }
 
   function fillCategorySelect(cats) {
