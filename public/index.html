@@ -64,6 +64,12 @@
     padding: 3px 8px; font-size: 13px; white-space: nowrap;
   }
   .note { font-size: 14px; margin-top: 8px; color: var(--ink); white-space: pre-wrap; }
+  .tip {
+    font-size: 13.5px; margin-top: 8px; padding: 8px 10px; border-radius: 10px;
+    background: #fbf3df; color: #5a4a1f; line-height: 1.45;
+  }
+  .tip b { font-weight: 700; margin-right: 4px; }
+  .pop-tip { margin-top: 6px; font-size: 12.5px; color: #5a4a1f; background: #fbf3df; padding: 6px 8px; border-radius: 8px; }
   .del {
     flex: none; border: 0; background: transparent; color: var(--muted);
     font: inherit; font-size: 13px; padding: 4px 6px; margin: -4px -6px 0 0; cursor: pointer; border-radius: 8px;
@@ -430,6 +436,7 @@
     if (meta) box.appendChild(el("div", "pop-meta", meta));
     var facts = [r.rating ? "★ " + r.rating : "", r.price ? "₫ " + r.price : "", r.hours ? "영업 " + r.hours : ""].filter(Boolean).join("  ");
     if (facts) box.appendChild(el("div", "pop-facts", facts));
+    if (r.tip) box.appendChild(el("div", "pop-tip", "추천 · " + r.tip));
     return box;
   }
 
@@ -522,6 +529,12 @@
     if (r.hours) facts.appendChild(el("span", null, "영업 " + r.hours));
     if (facts.childNodes.length) main.appendChild(facts);
     if (r.note) main.appendChild(el("div", "note", r.note));
+    if (r.tip) {
+      var tip = el("div", "tip");
+      tip.appendChild(el("b", null, "추천"));
+      tip.appendChild(document.createTextNode(r.tip));
+      main.appendChild(tip);
+    }
     a.appendChild(main);
     var side = el("div", "side");
     var del = el("button", "del", "삭제");
