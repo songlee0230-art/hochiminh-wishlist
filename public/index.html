@@ -42,6 +42,11 @@
     border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 14px; cursor: pointer;
   }
   .chip[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .chip-fix {
+    flex: none; position: sticky; left: 0; z-index: 2; display: flex;
+    margin-right: -10px; padding-right: 14px;
+    background: linear-gradient(to right, var(--bg) 0, var(--bg) calc(100% - 14px), rgba(246,241,233,0) 100%);
+  }
   section { margin-top: 18px; }
   h2 {
     font-size: 14px; font-weight: 700; color: var(--muted); margin: 0 0 8px;
@@ -385,7 +390,7 @@
   function renderChips(cats) {
     chipsEl.innerHTML = "";
     ["전체"].concat(cats).forEach(function (c) {
-      var b = el("button", "chip");
+      var b = el("button", c === "전체" ? "chip all" : "chip");
       if (c !== "전체" && c !== LAST) {
         var dot = el("span", "dot");
         dot.style.background = colorOf(c);
@@ -399,7 +404,13 @@
         render();
         if (view === "map") renderMarkers(true);
       });
-      chipsEl.appendChild(b);
+      if (c === "전체") {
+        var fix = el("span", "chip-fix");
+        fix.appendChild(b);
+        chipsEl.appendChild(fix);
+      } else {
+        chipsEl.appendChild(b);
+      }
     });
   }
 
